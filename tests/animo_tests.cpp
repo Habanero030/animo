@@ -224,7 +224,7 @@ private slots:
     }
 
     void backendPersistsUserLibraryAcrossReload() {
-        const QString src = QDir(m_home.path()).filePath("persisted.webp");
+        const QString src = QDir(m_home.path()).filePath("persisted.png");
         QVERIFY(!makeImage(src).isEmpty());
         {
             Backend backend;

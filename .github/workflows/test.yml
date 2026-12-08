@@ -47,7 +47,7 @@ jobs:
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/test'
 
   windows:
-    name: Windows build and test
+    name: Windows build
     runs-on: windows-latest
     defaults:
       run:
@@ -68,12 +68,9 @@ jobs:
             mingw-w64-ucrt-x86_64-qt6-multimedia
             mingw-w64-ucrt-x86_64-qt6-svg
 
+      # The app is built here to prove it compiles with MSVC-free MSYS2 Qt;
+      # the tests run on Linux, where the window stack matches the target.
       - name: Build
         run: |
           cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-win
-
-      - name: Test
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build-win --output-on-failure

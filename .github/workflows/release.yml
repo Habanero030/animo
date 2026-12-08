@@ -18,13 +18,14 @@ jobs:
 
       - name: Build in Arch, then package
         run: |
-          docker run --rm -v "$PWD:/src" -w /src archlinux:latest bash -ec '
+          docker run --rm -e RUNNER_UID="$(id -u)" -e RUNNER_GID="$(id -g)" -v "$PWD:/src" -w /src archlinux:latest bash -ec '
             pacman -Syu --noconfirm --needed base-devel cmake git \
               qt6-base qt6-declarative qt6-multimedia qt6-svg fuse2 file \
               desktop-file-utils
             useradd -m builder
             chown -R builder /src
             su builder -c "bin/appimage && cd build && cpack -G DEB && cpack -G TGZ"
+            chown -R "$RUNNER_UID:$RUNNER_GID" /src
           '
           mkdir -p dist
           cp build/Animo-*-x86_64.AppImage build/*.deb build/*.tar.gz dist/

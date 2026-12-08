@@ -75,7 +75,7 @@ ApplicationWindow {
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         property point lastPoint: Qt.point(-1, -1)
-        onPositionChanged: {
+        onPositionChanged: (mouse) => {
             if (mouse.x === lastPoint.x && mouse.y === lastPoint.y)
                 return
             lastPoint = Qt.point(mouse.x, mouse.y)
