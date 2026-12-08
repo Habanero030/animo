@@ -11,9 +11,12 @@
 #include <QUrl>
 
 #include "backend.h"
-#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
+
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
+#include "portalfilepicker.h"
+#endif
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -35,18 +38,22 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     Backend backend;
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     PortalFilePicker filePicker;
     QObject::connect(&filePicker, &PortalFilePicker::filesSelected, &backend, &Backend::addAnimations);
     QObject::connect(&filePicker, &PortalFilePicker::failed, &backend, [&backend](const QString &message) {
         emit backend.mediaError(message);
     });
+#endif
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
     engine.rootContext()->setContextProperty("filePicker", &filePicker);
+#endif
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

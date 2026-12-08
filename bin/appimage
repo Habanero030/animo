@@ -1,0 +1,59 @@
+#!/bin/bash
+# Builds a portable AppImage of animo into build/.
+# The AppImage tooling is downloaded once into ~/.cache/animo-tools.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tools="${XDG_CACHE_HOME:-$HOME/.cache}/animo-tools"
+version="$(sed -n 's/^set(CPACK_PACKAGE_VERSION "\(.*\)")$/\1/p' "$root/CMakeLists.txt")"
+
+"$root/bin/build"
+mkdir -p "$tools"
+
+fetch() {
+    local name="$1" url="$2"
+    if [ ! -x "$tools/$name" ]; then
+        echo "Downloading $name..."
+        curl -fsSL -o "$tools/$name" "$url"
+        chmod +x "$tools/$name"
+    fi
+}
+
+fetch linuxdeploy "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
+fetch linuxdeploy-plugin-qt "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+fetch appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+
+# The Qt plugin asks `qmake`, which on some systems is still Qt 5; point it
+# at the Qt 6 qmake the app is built with.
+export QMAKE="$(command -v qmake6)"
+export PATH="$tools:$PATH"
+# The plugin's bundled strip is older than this rolling-release system's
+# libraries (.relr.dyn sections), so leave the binaries unstripped.
+export NO_STRIP=1
+# FUSE may be missing in containers; the tools can unpack themselves instead.
+export APPIMAGE_EXTRACT_AND_RUN=1
+# Lets the Qt plugin find the QML modules the app imports.
+export QML_SOURCES_PATHS="$root/src"
+export LINUXDEPLOY_OUTPUT_VERSION="$version"
+export DEPLOY_QT_DEPLOY_PLUGINS="multimedia"
+
+appdir="$root/build/AppDir"
+rm -rf "$appdir"
+linuxdeploy --appdir "$appdir" \
+    --executable "$root/build/animo" \
+    --desktop-file "$root/share/animo.desktop" \
+    --icon-file "$root/share/animo.svg" \
+    --plugin qt
+
+# The Qt plugin only bundles the platform plugin of the machine it runs on;
+# add the ones a desktop (Wayland) or a headless test (offscreen) needs.
+qt_plugins="$("$QMAKE" -query QT_INSTALL_PLUGINS)"
+for plugin in libqwayland.so libqoffscreen.so; do
+    if [ -f "$qt_plugins/platforms/$plugin" ]; then
+        cp -n "$qt_plugins/platforms/$plugin" "$appdir/usr/plugins/platforms/"
+    fi
+done
+linuxdeploy --appdir "$appdir" --deploy-deps-only "$appdir/usr/plugins/platforms" >/dev/null
+
+ARCH=x86_64 appimagetool "$appdir" "$root/build/Animo-$version-x86_64.AppImage"
+echo "Built $root/build/Animo-$version-x86_64.AppImage"

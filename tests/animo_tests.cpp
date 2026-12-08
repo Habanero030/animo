@@ -25,9 +25,11 @@
 #include <QUrl>
 
 #include "backend.h"
-#include "portalfilepicker.h"
 #include "theme.h"
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
 #include "filepicker.h"
+#include "portalfilepicker.h"
+#endif
 #include "translator.h"
 
 class AnimoTests : public QObject {
@@ -39,13 +41,20 @@ private:
     QByteArray m_oldXdg;
     QByteArray m_oldRuntime;
     QByteArray m_oldLang;
+    QByteArray m_oldAppData;
+    QByteArray m_oldLocalAppData;
 
     void setHome() {
         qputenv("HOME", m_home.path().toLocal8Bit());
         qputenv("XDG_DATA_HOME", QDir(m_home.path()).filePath("data").toLocal8Bit());
         qputenv("XDG_RUNTIME_DIR", QDir(m_home.path()).filePath("runtime").toLocal8Bit());
+        // QStandardPaths on Windows ignores the XDG variables.
+        qputenv("APPDATA", QDir(m_home.path()).filePath("appdata").toLocal8Bit());
+        qputenv("LOCALAPPDATA", QDir(m_home.path()).filePath("localappdata").toLocal8Bit());
         QDir().mkpath(qEnvironmentVariable("XDG_DATA_HOME"));
         QDir().mkpath(qEnvironmentVariable("XDG_RUNTIME_DIR"));
+        QDir().mkpath(qEnvironmentVariable("APPDATA"));
+        QDir().mkpath(qEnvironmentVariable("LOCALAPPDATA"));
     }
 
     void restoreEnv() {
@@ -57,6 +66,10 @@ private:
         else qputenv("XDG_RUNTIME_DIR", m_oldRuntime);
         if (m_oldLang.isEmpty()) qunsetenv("OMARCHY_LANGUAGE");
         else qputenv("OMARCHY_LANGUAGE", m_oldLang);
+        if (m_oldAppData.isEmpty()) qunsetenv("APPDATA");
+        else qputenv("APPDATA", m_oldAppData);
+        if (m_oldLocalAppData.isEmpty()) qunsetenv("LOCALAPPDATA");
+        else qputenv("LOCALAPPDATA", m_oldLocalAppData);
     }
 
     QString dataFile(const QString &name) const {
@@ -118,6 +131,8 @@ private slots:
         m_oldXdg = qgetenv("XDG_DATA_HOME");
         m_oldRuntime = qgetenv("XDG_RUNTIME_DIR");
         m_oldLang = qgetenv("OMARCHY_LANGUAGE");
+        m_oldAppData = qgetenv("APPDATA");
+        m_oldLocalAppData = qgetenv("LOCALAPPDATA");
         QVERIFY(m_home.isValid());
     }
 
@@ -167,7 +182,9 @@ private slots:
         QVERIFY(!backend.currentBuiltIn());
         const QString copied = backend.animations()->index(backend.currentIndex(), 0).data(AnimationModel::PathRole).toString();
         QVERIFY(QFile::exists(copied));
+#if !defined(Q_OS_WIN)
         QVERIFY(copied.startsWith(qEnvironmentVariable("XDG_DATA_HOME")));
+#endif
 
         backend.removeCurrent();
         QCOMPARE(backend.count(), initial);
@@ -227,6 +244,9 @@ private slots:
     }
 
     void themeReadsColorsAndLightMode() {
+#if defined(Q_OS_WIN)
+        QSKIP("The fake hyprctl is a shell script");
+#endif
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         // Theme reads colors from <current>/theme/colors.toml.
@@ -316,10 +336,14 @@ private slots:
     }
 
     void filePickerExposesOpenAnimationsToQml() {
+#if !defined(Q_OS_UNIX) || defined(Q_OS_MACOS)
+        QSKIP("The portal file picker only exists on Linux");
+#else
         // Regression: a plain virtual method isn't callable from QML; the
         // "Add" button did nothing until it was Q_INVOKABLE.
         PortalFilePicker picker;
         QVERIFY(picker.metaObject()->indexOfMethod("openAnimations()") >= 0);
+#endif
     }
 
     void fullscreenHidesChromeAndCoversStage() {
