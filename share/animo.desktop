@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Animo
+Name[da]=Animo
+Comment=Play cute ambient pixel animations on your screen
+Comment[da]=Afspil søde, afslappende pixelanimationer på din skærm
+Exec=animo %f
+Icon=animo
+Terminal=false
+Categories=Graphics;Viewer;Utility;
+Keywords=animation;pixel;gif;ambient;lofi;cozy;
+MimeType=image/gif;image/png;image/webp;image/bmp;video/mp4;video/webm;video/x-matroska;

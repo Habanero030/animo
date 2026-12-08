@@ -1,0 +1,12 @@
+<RCC>
+  <qresource prefix="/">
+    <file>Main.qml</file>
+    <file>animo.svg</file>
+    <file>i18n/en.json</file>
+    <file>i18n/da.json</file>
+    <file>animations/campfire.gif</file>
+    <file>animations/night-window.gif</file>
+    <file>animations/aquarium.gif</file>
+    <file>fonts/VT323-Regular.ttf</file>
+  </qresource>
+</RCC>
